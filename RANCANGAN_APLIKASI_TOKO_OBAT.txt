@@ -1,0 +1,211 @@
+================================================================================
+DOKUMEN RANCANGAN SISTEM APLIKASI WEB
+"TOKO OBAT LONTAR" - APLIKASI KASIR & MANAJEMEN TOKO OBAT (TANPA RESEP)
+Disusun untuk Kebutuhan Laporan Tugas / Uji Kompetensi Keahlian (UKK)
+================================================================================
+
+1. GAMBARAN UMUM SISTEM
+--------------------------------------------------------------------------------
+Toko Obat Lontar adalah aplikasi web berbasis Point of Sale (POS) dan manajemen
+inventori yang dirancang khusus untuk operasional toko obat tanpa resep dokter.
+Aplikasi ini memenuhi seluruh standar wajib Uji Kompetensi Keahlian (UKK)
+sekaligus mengadopsi standar operasional kefarmasian modern seperti:
+- Penggolongan obat resmi BPOM (hanya golongan bebas resep).
+- Sistem FEFO (First Expired, First Out) berbasis batch dan supplier.
+- Validasi kecukupan durasi terapi pasien untuk obat mendekati kedaluwarsa (H-30).
+- Catatan aturan pakai berdasarkan 4 kategori rentang umur pasien.
+- Pembayaran fleksibel menggunakan Tunai dan QRIS.
+
+
+2. TOOLS & TEKNOLOGI YANG DIGUNAKAN
+--------------------------------------------------------------------------------
+a. Backend & Framework
+   - PHP 8.4
+   - Laravel 13 (MVC, Eloquent ORM, Blade Templating, Validation, Auth)
+   - Laravel Pint (Code formatter standar PHP/Laravel)
+   - Pest PHP (Automated testing framework untuk verifikasi fitur)
+
+b. Frontend & Antarmuka (UI)
+   - Tailwind CSS (Utility-first CSS framework untuk tata letak responsif)
+   - Blade Components & Vanilla JavaScript / Alpine.js (Interaktivitas POS,
+     keranjang belanja, modal QRIS, dan cetak struk thermal 80mm)
+
+c. Database & Server Lokal
+   - MySQL / MariaDB (Penyimpanan data relasional, Views, Stored Procedures,
+     dan Triggers)
+   - Laragon (Web server lokal Apache/Nginx, PHP, dan MySQL)
+
+d. Desain & Dokumentasi
+   - Palet Warna Utama : Emerald / Teal (#0D9488) untuk kesan medis & bersih
+   - Palet Warna Aksen  : Sky Blue (#0284C7) untuk aksi sekunder & informasi
+   - Palet Warna Netral : Slate (#0F172A, #475569, #F8FAFC) untuk teks & latar
+   - Tipografi          : Plus Jakarta Sans (teks antarmuka) & JetBrains Mono
+                          (angka harga, kode transaksi, nomor batch, dan struk)
+
+
+3. RANCANGAN DATABASE
+--------------------------------------------------------------------------------
+A. Tabel Wajib Standar UKK (Struktur & Kolom Asli Dipertahankan)
+   1. users
+      - id (INT, PK, Auto Increment)
+      - username (VARCHAR 45, Unique)
+      - password (VARCHAR 255, Hashed)
+      - nama (VARCHAR 45)
+      - role (ENUM: 'admin', 'kasir', 'owner')
+      - aktif (BOOLEAN, default: true) -> untuk fitur nonaktifkan pengguna
+      - created_at, updated_at (TIMESTAMP)
+
+   2. products
+      - id (INT, PK, Auto Increment)
+      - nama_produk (VARCHAR 45)
+      - harga_produk (INT) -> harga jual satuan dasar (misal per Strip/Botol)
+      - harga_beli (INT) -> modal beli untuk perhitungan laba rugi
+      - kode_barcode (VARCHAR 50, Nullable)
+      - golongan_bpom (ENUM: 'obat_bebas', 'obat_bebas_terbatas', 'jamu',
+        'oht', 'fitofarmaka') -> tanpa obat keras & narkotika
+      - indikasi_gejala (TEXT) -> kata kunci keluhan/penyakit (misal: "panas,
+        demam, pusing, masuk angin")
+      - satuan_dasar (VARCHAR 20) -> misal: Strip, Botol, Sachet
+      - satuan_besar (VARCHAR 20, Nullable) -> misal: Box
+      - isi_per_box (INT, Nullable) -> jumlah satuan dasar dalam 1 box
+      - harga_box (INT, Nullable) -> harga jual per box
+      - batas_stok_minimum (INT, default: 10)
+      - aktif (BOOLEAN, default: true)
+      - created_at, updated_at (TIMESTAMP)
+
+   3. transactions
+      - id (INT, PK, Auto Increment)
+      - id_produk (INT, FK -> products.id)
+      - id_user (INT, FK -> users.id) -> kasir yang melayani
+      - id_batch (INT, FK -> product_batches.id, Nullable) -> batch FEFO terpakai
+      - nama_pelanggan (VARCHAR 45)
+      - nomor_unik (VARCHAR 10) -> kode unik struk transaksi
+      - qty (INT) -> jumlah unit terjual
+      - satuan_jual (VARCHAR 20) -> Strip atau Box
+      - metode_bayar (ENUM: 'tunai', 'qris')
+      - uang_bayar (INT)
+      - uang_kembali (INT)
+      - kategori_umur (ENUM: 'bayi', 'anak', 'dewasa', 'lansia')
+      - catatan_aturan_pakai (TEXT)
+      - durasi_terapi_hari (INT, Nullable)
+      - created_at, updated_at (TIMESTAMP)
+
+   4. log
+      - id (INT, PK, Auto Increment)
+      - id_user (INT, FK -> users.id)
+      - kategori (VARCHAR 20) -> LOGIN, TRANSAKSI, RESTOCK, TARIK_STOK,
+        USER, RESET_PASS
+      - activity (TEXT)
+      - created_at (TIMESTAMP)
+
+B. Tabel Pendukung Fitur Apotek Modern (Nilai Plus)
+   1. suppliers
+      - id, nama_supplier, kontak, alamat, created_at, updated_at
+   2. product_batches
+      - id, id_produk (FK), id_supplier (FK), kode_batch, stok (dalam satuan
+        dasar), harga_beli, tanggal_expired (DATE), created_at, updated_at
+   3. product_dosages
+      - id, id_produk (FK), kategori_umur (bayi/anak/dewasa/lansia),
+        aturan_pakai (TEXT)
+   4. stock_withdrawals (Penarikan Stok Kadaluarsa / Rusak)
+      - id, id_produk (FK), id_batch (FK), id_user (FK), jumlah, alasan,
+        total_kerugian (INT), created_at
+
+C. Objek Database Wajib (MySQL/MariaDB)
+   1. Views:
+      - view_produk_tersedia: Menampilkan produk aktif beserta total stok dari
+        batch yang belum kedaluwarsa dan tanggal expired terdekat (FEFO).
+      - view_laporan_penjualan: Menggabungkan transactions, products, dan users
+        untuk kebutuhan laporan Owner.
+   2. Stored Procedures:
+      - sp_proses_transaksi: Memproses penyimpanan transaksi, memotong stok
+        batch secara FEFO, dan mencatat log aktivitas.
+      - sp_restock_batch: Menambahkan batch baru dari supplier dan mencatat log.
+   3. Triggers:
+      - trg_after_transaction_insert: Otomatis mencatat aktivitas transaksi ke
+        tabel log dan memastikan sinkronisasi data.
+      - trg_after_withdrawal_insert: Otomatis mengurangi stok batch saat terjadi
+        penarikan stok rusak/kedaluwarsa.
+
+
+4. RANCANGAN FITUR BERDASARKAN ROLE PENGGUNA
+--------------------------------------------------------------------------------
+A. ROLE KASIR (Fokus: Kecepatan Transaksi & Keamanan Pasien)
+   1. Point of Sale (POS) & Pencarian Gejala:
+      - Pencarian cepat berdasarkan nama obat, barcode (Ctrl+F), maupun
+        keluhan/gejala pasien (contoh: ketik "panas", "masuk angin", "batuk").
+      - Menampilkan simbol golongan obat BPOM (Hijau, Biru, Jamu, OHT,
+        Fitofarmaka) pada setiap kartu produk.
+   2. Multi-Satuan (Box vs Strip):
+      - Stok dihitung dalam satuan terkecil (Strip). Kasir dapat memilih
+        menjual per Strip atau per Box (otomatis mengonversi pemotongan stok).
+   3. Sistem FEFO & Validasi H-30 Durasi Terapi:
+      - Sistem otomatis mengambil stok dari batch dengan tanggal expired
+        terdekat dan menampilkan info batch + sisa hari expired kepada kasir.
+      - Obat yang sudah melewati tanggal expired otomatis diblokir.
+      - Obat H-30 (mendekati expired <= 30 hari) tetap dapat dijual selama
+        memenuhi kecukupan durasi terapi pasien (hari ini + durasi terapi <=
+        tanggal expired batch).
+   4. Catatan Aturan Pakai & 4 Rentang Umur:
+      - Pengganti resep dokter: kasir memilih kategori umur pasien (Bayi 0-2 th,
+        Anak-anak 2-12 th, Remaja-Dewasa 12-65 th, Lansia > 65 th), lalu sistem
+        otomatis mengisi catatan aturan pakai yang sesuai dan dapat disesuaikan.
+   5. Pembayaran Tunai & QRIS:
+      - Tunai: Dilengkapi tombol uang cepat (Uang Pas, 50.000, 100.000) dan
+        perhitungan kembalian otomatis.
+      - QRIS: Menampilkan modal QR Code dinamis sesuai total belanja dengan
+        tombol konfirmasi pembayaran.
+   6. Struk Thermal 80mm & Rekap Kasir Harian:
+      - Cetak struk lengkap dengan rincian obat, satuan, aturan pakai, kategori
+        umur, metode bayar (Tunai/QRIS), dan catatan batas habiskan obat.
+      - Halaman riwayat struk untuk cetak ulang serta ringkasan total Tunai vs
+        QRIS harian saat tutup shift.
+
+B. ROLE ADMIN (Fokus: Manajemen Produk, Batch, Supplier & Pengguna)
+   1. Kelola Produk / Obat:
+      - Tambah, edit, dan nonaktifkan produk beserta harga beli, harga jual
+        (satuan dasar & box), simbol BPOM, indikasi gejala, dan dosis 4 umur.
+   2. Kelola Supplier & Restock Berbasis Batch:
+      - Manajemen data supplier (PBF/distributor).
+      - Restock obat dengan input supplier, kode batch, jumlah (otomatis
+        konversi jika input Box), harga beli, dan tanggal expired baru.
+   3. Monitoring H-30 & Penarikan Stok:
+      - Daftar peringatan obat yang mendekati atau melewati tanggal expired.
+      - Fitur Penarikan Stok untuk obat kedaluwarsa/segel rusak beserta alasan
+        dan perhitungan nilai kerugiannya.
+   4. Kelola Pengguna:
+      - Tambah, ubah role/data, aktifkan/nonaktifkan akun pengguna, serta fitur
+        Reset Password.
+
+C. ROLE OWNER (Fokus: Analitik Bisnis, Laba Rugi & Audit)
+   1. Dashboard Omset & Performa:
+      - Ringkasan omset harian/bulanan, laba bersih, peringatan stok kritis/H-30,
+        grafik penjualan 7 hari terakhir, dan Top 5 Obat Terlaris.
+      - Daftar Produk Perlu Restock (Stok Kritis di bawah batas minimum)
+        sebagai acuan persetujuan belanja ke supplier.
+      - Ringkasan jumlah transaksi dan total omset per kasir (Tunai vs QRIS).
+   2. Laporan Penjualan & Export CSV:
+      - Filter berdasarkan rentang tanggal, kasir, metode bayar (Tunai/QRIS),
+        dan pencarian nomor unik/pelanggan, lengkap dengan preview struk & CSV.
+   3. Laporan Laba Rugi:
+      - Perhitungan transparan: Total Omset - Total HPP - Kerugian Penarikan
+        Stok = Laba Bersih Final, serta tabel margin per produk.
+   4. Audit Log Sistem:
+      - Memantau seluruh aktivitas sistem (tabel log) dengan filter tanggal,
+        pengguna, dan kategori aksi (LOGIN, TRANSAKSI, RESTOCK, TARIK_STOK,
+        USER, RESET_PASS) serta export CSV.
+
+================================================================================
+Dokumen ini disiapkan sebagai acuan perancangan sebelum tahap implementasi kode.
+================================================================================
+
+CATATAN BACKUP & DEPLOYMENT (WAJIB DIINGAT SAAT MULAI KODING):
+1. Simpan kode + folder tugas/ di GitHub Private Repository (git add, commit, push).
+2. Data MySQL Laragon tidak otomatis ikut ke Git: setiap selesai ubah DB
+   (tabel, View, Stored Procedure, Trigger), export ke file .sql di dalam
+   folder project (misal tugas/obatku.sql) lalu push ke repo.
+3. File .env di-ignore oleh .gitignore: saat pindah laptop/ruang ujian, copy
+   .env.example -> .env, sesuaikan koneksi DB, lalu jalankan php artisan key:generate.
+4. Simpan juga cadangan full folder (termasuk vendor/ & node_modules/) + .sql
+   di Flashdisk/SSD untuk jaga-jaga mode offline saat ujian.
+================================================================================

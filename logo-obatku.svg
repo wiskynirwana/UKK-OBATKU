@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 260" width="320" height="260" fill="none">
+  <rect width="320" height="260" fill="#FFFFFF"/>
+
+  <!-- Bold Geometric "O" -->
+  <path d="M148 38C108.235 38 76 70.2355 76 110C76 149.764 108.235 182 148 182C164.6 182 179.88 176.38 192.04 166.94L177.2 147.82C169.12 154.08 159.0 157.8 148 157.8C121.6 157.8 100.2 136.4 100.2 110C100.2 83.6 121.6 62.2 148 62.2C159.0 62.2 169.12 65.92 177.2 72.18L192.04 53.06C179.88 43.62 164.6 38 148 38Z" fill="#064E3B"/>
+
+  <!-- Medical Plus (+) -->
+  <rect x="192" y="76" width="22" height="68" rx="6" fill="#0D9488"/>
+  <rect x="169" y="99" width="68" height="22" rx="6" fill="#0D9488"/>
+
+  <!-- Subtle Leaf Accent -->
+  <path d="M168 178C168 164 180 154 196 154C196 168 184 178 168 178Z" fill="#10B981"/>
+
+  <!-- Typography: ObatKu -->
+  <text x="160" y="222" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, Arial, sans-serif" font-size="36" font-weight="800" letter-spacing="-0.5">
+    <tspan fill="#064E3B">Obat</tspan><tspan fill="#0D9488">Ku</tspan>
+  </text>
+
+  <!-- Subtitle: TOKO OBAT -->
+  <text x="160" y="244" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="4" fill="#64748B">TOKO OBAT</text>
+</svg>
